@@ -1,0 +1,18 @@
+services:
+  auto-claimer:
+    build: .
+    image: ftsov2-reward-claimer
+    env_file: .env
+    restart: unless-stopped
+    command: ["auto"]
+    volumes:
+      - ./.cache:/app/.cache
+
+  cli:
+    build: .
+    image: ftsov2-reward-claimer
+    env_file: .env
+    profiles: ["tools"]
+    entrypoint: ["node", "dist/cli.js"]
+    volumes:
+      - ./.cache:/app/.cache

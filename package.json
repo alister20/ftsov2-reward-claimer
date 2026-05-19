@@ -1,0 +1,37 @@
+{
+  "name": "ftsov2-reward-claimer",
+  "version": "1.1.0",
+  "description": "FTSO v2 reward claimer for Flare and Songbird (FEE, DIRECT, WNAT and more)",
+  "author": "Burst FTSO (https://t.me/Burstftso)",
+  "license": "MIT",
+  "main": "dist/cli.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    ".env.template"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "node --import tsx --test test/*.test.ts",
+    "cli": "node dist/cli.js",
+    "dev": "node --import tsx src/cli.ts",
+    "auto": "node dist/cli.js auto",
+    "prepublishOnly": "npm run build"
+  },
+  "bin": {
+    "ftso-claim": "dist/cli.js"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.2"
+  }
+}
