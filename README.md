@@ -80,15 +80,65 @@ Two account types matter:
 Types `WNAT`, `MIRROR` and `CCHAIN` are also understood by `--type` if you ever
 need them, but FEE and DIRECT are the usual ones.
 
-You never sign with the identity or signing-policy key. Instead you authorise a
-separate **executor** account (via the ClaimSetupManager contract or the Flare
-Portal) and also register an allowed **recipient**. The executor only pays gas;
-the rewards go to the recipient.
+### The three accounts (and why this tool never holds your keys)
 
-ClaimSetupManager addresses:
+Claiming involves three different accounts. Keeping them straight is the
+whole setup:
 
-- Flare: `0xD56c0Ea37B848939B59e6F5Cda119b3fA473b5eB`
-- Songbird: `0xDD138B38d87b0F95F6c3e13e78FFDF2588F1732d`
+| Role | What it is | What it does | Key needed by this tool? |
+|---|---|---|---|
+| **Beneficiary** | The account the rewards are *owed to* — your **identity address** for FEE, your **signing-policy address** for DIRECT | Signs the **one-time** authorisation (below). Never used again. | **No.** This tool never touches the beneficiary key. |
+| **Executor** | A throwaway hot wallet you create | Signs and pays **gas** for the claim transactions | **Yes** — `*_CLAIM_EXECUTOR_PRIVATE_KEY` |
+| **Recipient** | Where the money lands | Receives the claimed rewards (wrapped to WNAT/WSGB if `WRAP_REWARDS=true`) | No — address only, `*_CLAIM_RECIPIENT_ADDRESS` |
+
+The point: you authorise a low-value **executor** to do the gas-paying
+busywork so your valuable identity / signing-policy keys stay offline and
+are never loaded into this (or any) automated tool. The executor can
+never redirect funds — rewards only ever go to the **recipient** you
+pre-registered.
+
+### One-time on-chain setup (do this once per network, per beneficiary)
+
+These transactions are signed **by the beneficiary account** — once —
+*not* by the executor. They call the **`ClaimSetupManager`** contract:
+
+1. **Authorise the executor** — `setClaimExecutors(address[] _executors)`
+
+2. **Allow the recipient** — `setAllowedClaimRecipients(address[] _recipients)`
+
+   **Skip this if the recipient is the beneficiary itself** — the reward
+   owner is always implicitly an allowed recipient. You only need it
+   when rewards go to a *different* address than the beneficiary.
+
+> Note: these are the **exact contract function signatures** (plural,
+> `address[]` arrays). Some explorer UIs label them "function N" in the
+> Write tab — that numbering is just UI ordering, not part of the
+> contract, and differs per explorer; ignore it and match by name.
+
+Do this from the right beneficiary for the reward types you claim:
+
+- Claiming **FEE**? Run it **from your identity address**.
+- Claiming **DIRECT**? Run it **from your signing-policy address**.
+- Claiming **both** (the usual case)? Do it from **both** accounts.
+  Authorising only one is the #1 setup mistake — the other type then
+  silently fails to claim.
+
+| Network | ClaimSetupManager (verify via registry) |
+|---|---|
+| Flare | `0xD56c0Ea37B848939B59e6F5Cda119b3fA473b5eB` |
+| Songbird | `0xDD138B38d87b0F95F6c3e13e78FFDF2588F1732d` |
+
+After setup, the executor wallet just needs a little gas; this tool does
+the rest.
+
+> **Verify before relying on `auto`:** `list` and `status` need only the
+> beneficiary addresses, so run them first to confirm rewards are visible.
+> Then do a `claim --dry-run`. If a real `claim` reverts with an
+> authorisation/executor error, it almost always means
+> `setClaimExecutors` was sent from the wrong account — re-check it was
+> signed by the **beneficiary** (identity for FEE, signing-policy for
+> DIRECT) and that the executor address there exactly matches the wallet
+> behind `*_CLAIM_EXECUTOR_PRIVATE_KEY`.
 
 ## Setup
 
