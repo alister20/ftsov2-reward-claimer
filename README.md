@@ -28,10 +28,16 @@ Questions, bug reports and feature requests are welcome through either channel.
   `--type` whenever you need them.
 - **Per-network identities and keys** with a shared fallback — different
   executor/identity/recipient per chain, or one set shared across all of them.
-- **Smart epoch discovery.** It uses
-  `getNextClaimableRewardEpochId(beneficiary)` as the lower bound, so epochs the
-  owner already claimed are skipped, and only acts on epochs whose rewards hash
-  is actually signed and that contain a proof for this beneficiary.
+- **Smart epoch discovery.** For FEE and DIRECT claims it scans the entire
+  on-chain claimable window and resolves which epochs were already executed
+  from `RewardClaimed` events (cached incrementally on disk). It deliberately
+  does NOT trust `getNextClaimableRewardEpochId(beneficiary)` for these types:
+  that cursor only tracks weight-based (WNAT/MIRROR) progress, and any claim tx
+  for the owner — e.g. an external `autoClaim` service — pushes it past FEE
+  epochs whose proofs were never submitted, silently stranding them until
+  expiry. Weight-based types still use the cursor. In all cases it only acts on
+  epochs whose rewards hash is signed and that contain a proof for this
+  beneficiary.
 - **Single batched transaction.** All pending epochs for a beneficiary are
   claimed in one tx up to the latest epoch — cheaper than one tx per epoch.
 - **Local Merkle verification.** Every proof is checked against the published

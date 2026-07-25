@@ -37,6 +37,7 @@ export interface RewardManagerContract extends BaseContract {
 export interface FlareSystemsManagerContract extends BaseContract {
   rewardsHash(epochId: number): Promise<string>;
   getCurrentRewardEpochId(): Promise<bigint>;
+  getRewardEpochStartInfo(epochId: number): Promise<[bigint, bigint]>;
 }
 
 const REWARD_MANAGER_ABI = [
@@ -50,6 +51,7 @@ const REWARD_MANAGER_ABI = [
 const FLARE_SYSTEMS_MANAGER_ABI = [
   "function rewardsHash(uint256) view returns (bytes32)",
   "function getCurrentRewardEpochId() view returns (uint24)",
+  "function getRewardEpochStartInfo(uint24) view returns (uint64 _rewardEpochStartTs, uint64 _rewardEpochStartBlock)",
 ];
 
 const providers = new Map<Network, JsonRpcProvider>();

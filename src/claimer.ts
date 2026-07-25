@@ -1,6 +1,7 @@
 import { formatEther } from "ethers";
 import { getConfig, getNetworks, Network, ZERO_BYTES32 } from "./config";
 import { executorWallet, flareSystemsManager, rewardManager } from "./chain";
+import { claimedEpochs } from "./claimed";
 import { hyperlink, log } from "./logger";
 import { getRewardsData, mapWithConcurrency } from "./rewards";
 import { verifyClaim } from "./merkle";
@@ -82,6 +83,10 @@ export class Claimer {
     return `${this.network}/${CLAIM_TYPE_NAMES[this.claimType]}`;
   }
 
+  get isProofBased(): boolean {
+    return this.claimType === ClaimType.FEE || this.claimType === ClaimType.DIRECT;
+  }
+
   async getEpochRange(): Promise<{ start: number; end: number }> {
     const cfg = getConfig(this.network);
     const rm = rewardManager(this.network);
@@ -93,7 +98,13 @@ export class Claimer {
         rm.getRewardEpochIdsWithClaimableRewards(),
       ),
     ]);
-    return { start: Number(nextClaimable), end: Number(range[1]) };
+    // getNextClaimableRewardEpochId only tracks weight-based (WNAT/MIRROR) claim
+    // progress. Any claim tx for the owner (e.g. an external WNAT autoClaim)
+    // advances it past FEE/DIRECT epochs whose proofs were never submitted, so for
+    // proof-based types scan the whole claimable window; claimedEpochs() filters
+    // out the epochs that were actually executed.
+    const start = this.isProofBased ? Number(range[0]) : Number(nextClaimable);
+    return { start, end: Number(range[1]) };
   }
 
   private async isHashSigned(epochId: number): Promise<boolean> {
@@ -150,6 +161,11 @@ export class Claimer {
       for (let e = start; e <= end; e++) {
         candidates.push(e);
       }
+    }
+
+    if (this.isProofBased && candidates.length > 0) {
+      const claimed = await claimedEpochs(this.network, this.beneficiary, this.claimType, start);
+      candidates = candidates.filter((e) => !claimed.has(e));
     }
 
     const cfg = getConfig(this.network);
